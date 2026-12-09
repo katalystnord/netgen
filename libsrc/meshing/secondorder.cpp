@@ -422,6 +422,178 @@ namespace netgen
   }
 
 
+  namespace
+  {
+    // TET10's middle node 4+k lies between corners tet10Edges[k].
+    const int tet10Edges[6][2] = { {0,1}, {0,2}, {0,3}, {1,2}, {1,3}, {2,3} };
+
+    double Det3 (const double a[3], const double b[3], const double c[3])
+    {
+      return a[0] * (b[1]*c[2] - b[2]*c[1]) - a[1] * (b[0]*c[2] - b[2]*c[0])
+        + a[2] * (b[0]*c[1] - b[1]*c[0]);
+    }
+
+    template <typename EL>
+    bool FoldedTet10 (const EL & el, const Mesh & mesh)
+    {
+      double x[10][3];
+      for (int i = 0; i < 10; i++)
+        for (int d = 0; d < 3; d++)
+          x[i][d] = mesh[el[i]](d);
+      double e[3][3];
+      for (int k = 0; k < 3; k++)
+        for (int d = 0; d < 3; d++)
+          e[k][d] = x[k+1][d] - x[0][d];
+      const double sign = Det3 (e[0], e[1], e[2]);
+      if (sign == 0) return true;
+      // The corners, the middle nodes and the centre, in barycentric
+      // coordinates.
+      double at[11][4] = {};
+      for (int i = 0; i < 4; i++) at[i][i] = 1;
+      for (int k = 0; k < 6; k++)
+        at[4+k][tet10Edges[k][0]] = at[4+k][tet10Edges[k][1]] = 0.5;
+      for (int i = 0; i < 4; i++) at[10][i] = 0.25;
+      // d lambda_i / d xi, xi = (lambda_1, lambda_2, lambda_3).
+      const double dl[4][3] = { {-1,-1,-1}, {1,0,0}, {0,1,0}, {0,0,1} };
+      for (auto & l : at)
+        {
+          double J[3][3] = {};   // J[d][k] = d x_d / d xi_k
+          auto add = [&] (int node, const double dn[3])
+          {
+            for (int d = 0; d < 3; d++)
+              for (int k = 0; k < 3; k++)
+                J[d][k] += x[node][d] * dn[k];
+          };
+          for (int i = 0; i < 4; i++)
+            {
+              double dn[3];
+              for (int k = 0; k < 3; k++) dn[k] = (4 * l[i] - 1) * dl[i][k];
+              add (i, dn);
+            }
+          for (int m = 0; m < 6; m++)
+            {
+              const int i = tet10Edges[m][0], j = tet10Edges[m][1];
+              double dn[3];
+              for (int k = 0; k < 3; k++) dn[k] = 4 * (l[j] * dl[i][k] + l[i] * dl[j][k]);
+              add (4+m, dn);
+            }
+          const double c0[3] = { J[0][0], J[1][0], J[2][0] };
+          const double c1[3] = { J[0][1], J[1][1], J[2][1] };
+          const double c2[3] = { J[0][2], J[1][2], J[2][2] };
+          if (Det3 (c0, c1, c2) * sign <= 0) return true;
+        }
+      return false;
+    }
+  }
+
+  SecondOrderRepair Refinement :: RepairSecondOrder (Mesh & mesh)
+  {
+    SecondOrderRepair r;
+    auto bad = [&] (ElementIndex ei)
+    {
+      auto el = mesh[ei];
+      return el.GetType() == TET10 && FoldedTet10 (el, mesh);
+    };
+
+    TBitArray<ElementIndex> pending(mesh.GetNE());
+    pending.Clear();
+    Array<ElementIndex> folded;
+    for (ElementIndex ei : mesh.VolumeElements().Range())
+      if (bad (ei))
+        {
+          folded.Append (ei);
+          pending.SetBit (ei);
+        }
+    r.folded = folded.Size();
+    if (!r.folded) return r;
+
+    TBitArray<PointIndex> onSurface(mesh.GetNP());
+    onSurface.Clear();
+    for (auto sel : mesh.SurfaceElements())
+      for (int j = 0; j < sel.GetNP(); j++)
+        onSurface.SetBit (sel[j]);
+    const auto elementsOf = mesh.CreatePoint2ElementTable();
+
+    // Sound: the element, and every element sharing a moved node that is
+    // not itself waiting its turn.
+    auto sound = [&] (ElementIndex ei, FlatArray<PointIndex> moved)
+    {
+      if (bad (ei)) return false;
+      for (PointIndex p : moved)
+        for (ElementIndex other : elementsOf[p])
+          if (!pending.Test (other) && bad (other))
+            return false;
+      return true;
+    };
+
+    for (ElementIndex ei : folded)
+      {
+        pending.Clear (ei);
+        if (!bad (ei)) { r.mended++; continue; }  // mended by a neighbour's turn
+        PointIndex el[10];
+        for (int i = 0; i < 10; i++) el[i] = mesh[ei][i];
+        ArrayMem<PointIndex, 6> inside, surface;
+        ArrayMem<Point<3>, 6> insideWas, surfaceWas, surfaceStraight;
+        for (int k = 0; k < 6; k++)
+          {
+            const PointIndex m = el[4+k];
+            const Point<3> straight = Center (mesh[el[tet10Edges[k][0]]], mesh[el[tet10Edges[k][1]]]);
+            if (onSurface.Test (m))
+              {
+                surface.Append (m);
+                surfaceWas.Append (mesh[m]);
+                surfaceStraight.Append (straight);
+              }
+            else
+              {
+                inside.Append (m);
+                insideWas.Append (mesh[m]);
+                mesh[m] = straight;
+              }
+          }
+        if (inside.Size() && !sound (ei, inside) && !surface.Size())
+          {
+            // Nothing else to move, and straight inside did not do it.
+            for (int k = 0; k < inside.Size(); k++) mesh[inside[k]] = insideWas[k];
+            r.left++;
+            continue;
+          }
+        if (!bad (ei) && sound (ei, inside))
+          {
+            r.straightenedInside += inside.Size();
+            r.mended++;
+            continue;
+          }
+        bool done = false;
+        for (double t : { 0.75, 0.5, 0.25, 0.0 })
+          {
+            for (int k = 0; k < surface.Size(); k++)
+              mesh[surface[k]] = surfaceStraight[k] + t * (surfaceWas[k] - surfaceStraight[k]);
+            ArrayMem<PointIndex, 6> moved;
+            for (PointIndex p : inside) moved.Append (p);
+            for (PointIndex p : surface) moved.Append (p);
+            if (sound (ei, moved))
+              {
+                done = true;
+                r.straightenedInside += inside.Size();
+                r.drawnIn += surface.Size();
+                for (int k = 0; k < surface.Size(); k++)
+                  r.maxOffset = max2 (r.maxOffset, (1 - t) * Dist (surfaceWas[k], surfaceStraight[k]));
+                break;
+              }
+          }
+        if (done)
+          r.mended++;
+        else
+          {
+            for (int k = 0; k < inside.Size(); k++) mesh[inside[k]] = insideWas[k];
+            for (int k = 0; k < surface.Size(); k++) mesh[surface[k]] = surfaceWas[k];
+            r.left++;
+          }
+      }
+    return r;
+  }
+
   void Refinement :: ValidateSecondOrder (Mesh & mesh)
   {
     PrintMessage (3, "Validate mesh");

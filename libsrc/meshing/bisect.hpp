@@ -42,6 +42,17 @@ DLL_HEADER extern void ZRefinement (Mesh &, const class NetgenGeometry *,
 
 
 
+/// What RepairSecondOrder found and did.
+struct SecondOrderRepair
+{
+  int folded = 0;              ///< TET10s folded by their middle nodes
+  int mended = 0;              ///< of them, sound after the repair
+  int straightenedInside = 0;  ///< middle nodes inside the domain put straight
+  int drawnIn = 0;             ///< middle nodes on the surface drawn towards straight
+  double maxOffset = 0;        ///< the farthest a drawn-in node moved from the geometry
+  int left = 0;                ///< still folded (even with straight edges)
+};
+
 class DLL_HEADER Refinement
 {
  const NetgenGeometry& geo;
@@ -58,6 +69,14 @@ public:
   void MakeSecondOrder (Mesh & mesh);
 
   void ValidateSecondOrder (Mesh & mesh);
+  /// Mends TET10s folded by their middle nodes, each on its own: its
+  /// middle nodes inside the domain are put straight (costing the
+  /// geometry nothing); if it is still folded, its middle nodes on the
+  /// surface are drawn towards straight, 3/4, 1/2, 1/4 or all of their
+  /// bow, the least that leaves it and every element sharing them sound.
+  /// Folded: the Jacobian, with the corners' orientation, not positive at
+  /// a corner, a middle node or the centre. (GridForge, 2026-12-09)
+  static SecondOrderRepair RepairSecondOrder (Mesh & mesh);
   void ValidateRefinedMesh (Mesh & mesh, 
                             Array<PointIndices<2>, PointIndex> & parents);
   
