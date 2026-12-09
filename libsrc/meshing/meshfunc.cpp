@@ -525,6 +525,15 @@ namespace netgen
        }
     while (!meshed);
 
+    // The recovery above (FreeOpenElementsEnvironment) marks every element
+    // away from the open faces as fixed, so that only the neighbourhood of
+    // the failure is reworked; nothing cleared that mark, and the volume
+    // optimisation afterwards skipped those elements: after one recovery,
+    // 34075 of 34293 elements of a shell were left as Delaunay made them
+    // (GridForge, 2026-12-09). The domain is meshed now: release them.
+    for (auto el : mesh.VolumeElements())
+      el.Flags().fixed = false;
+
     PrintMessage (3, "Check subdomain ", domain, " / ", mesh.GetNDomains());
 
     mesh.FindOpenElements(domain);
