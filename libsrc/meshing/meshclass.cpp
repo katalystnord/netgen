@@ -4441,6 +4441,22 @@ namespace netgen
   }
 
 
+  void Mesh :: RestrictLocalHToFunction (const MeshingParameters & mparam)
+  {
+    if (!mparam.meshsize_function) return;
+    netgen::Point<3> pmin, pmax;
+    if (!lochfunc[0])
+      {
+        GetBox (pmin, pmax);
+        SetLocalH (pmin, pmax, mparam.grading);
+      }
+    // Netgen's own floor for a size from geometry (close edges): a
+    // thousandth of the size tree's box; and hmin, as RestrictLocalH.
+    const Box<3> & bb = lochfunc[0]->GetBoundingBox();
+    const double hfloor = max2 (hmin, 1e-3 * Dist (bb.PMin(), bb.PMax()));
+    lochfunc[0]->RestrictToFunction (mparam.meshsize_function, hfloor);
+  }
+
   void Mesh :: LoadLocalMeshSize (const filesystem::path &  meshsizefilename)
   {
     // Philippose - 10/03/2009

@@ -7,6 +7,7 @@
 /* Date:   29. Jan. 97                                                    */
 /**************************************************************************/
 
+#include <functional>
 
 namespace netgen
 {
@@ -109,6 +110,12 @@ namespace netgen
     void SetGrading (double agrading) { grading = agrading; }
     ///
     DLL_HEADER void SetH (Point<3> x, double h);
+    /// Restrict h to the size field f wherever it asks for less: f is sampled
+    /// at the centre and corners of every leaf box, and boxes are split until
+    /// no leaf asks for less than 1/1.2 of its h (SetH's own tolerance).
+    /// Sizes are not taken below hfloor. Returns the number of passes.
+    DLL_HEADER int RestrictToFunction (const std::function<double(const Point<3> &)> & f,
+                                       double hfloor);
     ///
     DLL_HEADER double GetH (Point<3> x) const;
     /// minimal h in box (pmin, pmax)

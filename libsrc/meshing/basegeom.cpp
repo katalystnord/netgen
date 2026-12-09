@@ -583,6 +583,7 @@ namespace netgen
       mesh.RestrictLocalH(mspnt.pnt, mspnt.h, mspnt.layer);
 
     mesh.LoadLocalMeshSize(mparam.meshsizefilename);
+    mesh.RestrictLocalHToFunction(mparam);
   }
 
   void GeometryEdge :: Divide(const MeshingParameters & mparam, const Mesh & mesh, Array<Point<3>> & points, Array<double> & params)

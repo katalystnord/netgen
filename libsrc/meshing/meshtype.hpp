@@ -8,6 +8,7 @@
 /* Date:   01. Okt. 95                                                    */
 /**************************************************************************/
 
+#include <functional>
 #include <variant>
 
 #include <mydefs.hpp>
@@ -1937,6 +1938,13 @@ inline ostream & operator<<(ostream  & s, const MiniElement2dT<TINDEX> & el)
       MeshSizePoint & operator= (MeshSizePoint &&) = default;      
     };
     Array<MeshSizePoint> meshsize_points;
+    /// A size field: the largest element size wanted at a point (layer 1).
+    /// Taken as a further restriction of the mesh-size tree after every
+    /// other one (sampled at each box's centre and corners, the boxes split
+    /// until none asks for less), so every stage sees it and the grading
+    /// spreads it. A value that is not finite or not above 0 leaves the size
+    /// as it is. (GridForge, 2026-12-09)
+    std::function<double(const Point<3> &)> meshsize_function;
     
     void (*render_function)(bool) = NULL;
     void Render(bool blocking = false) const

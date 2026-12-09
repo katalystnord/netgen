@@ -872,6 +872,7 @@ namespace netgen
       }
 
     mesh.LoadLocalMeshSize (mparam.meshsizefilename);
+    mesh.RestrictLocalHToFunction (mparam);
   }
 }
 

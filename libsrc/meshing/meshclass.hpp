@@ -492,6 +492,8 @@ namespace netgen
     DLL_HEADER void RestrictLocalH (const Segment & seg, double loch);
     ///
     DLL_HEADER void LoadLocalMeshSize (const filesystem::path & meshsizefilename);
+    /// mparam.meshsize_function, if given, into the mesh-size tree (layer 1).
+    DLL_HEADER void RestrictLocalHToFunction (const MeshingParameters & mparam);
     ///
     DLL_HEADER void SetGlobalH (double h);
     ///

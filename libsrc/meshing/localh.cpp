@@ -336,6 +336,47 @@ namespace netgen
 
 
 
+  int LocalH :: RestrictToFunction (const std::function<double(const Point<3> &)> & f,
+                                    double hfloor)
+  {
+    // Each pass looks at the leaves there were when it began; SetH splits
+    // them and adds boxes, which the next pass looks at. It ends when a
+    // pass changes nothing; hfloor bounds the depth, so it always ends.
+    int passes = 0;
+    for (bool changed = true; changed; )
+      {
+        changed = false;
+        passes++;
+        const size_t n = boxes.Size();
+        for (size_t i = 0; i < n; i++)
+          {
+            GradingBox * box = boxes[i];
+            if (box->HasChilds()) continue;
+            const Point<3> mid = box->PMid();
+            double h = f(mid);
+            const double r = box->H2();
+            for (int c = 0; c < (dimension == 3 ? 8 : 4); c++)
+              {
+                Point<3> p = mid;
+                p(0) += (c & 1) ? r : -r;
+                p(1) += (c & 2) ? r : -r;
+                if (dimension == 3) p(2) += (c & 4) ? r : -r;
+                const double hc = f(p);
+                if (std::isfinite(hc) && hc > 0 && !(hc >= h))
+                  h = hc;
+              }
+            if (!std::isfinite(h) || h <= 0) continue;
+            h = max2 (h, hfloor);
+            if (box->HOpt() > 1.2 * h)
+              {
+                SetH (mid, h);
+                changed = true;
+              }
+          }
+      }
+    return passes;
+  }
+
   double LocalH :: GetH (Point<3> x) const
   {
     return Find(x)->HOpt();
