@@ -5083,10 +5083,13 @@ namespace netgen
                           (*testout) << "Intersecting: " << endl;
                           (*testout) << "openelement " << sei << " with open element " << sej << endl;
                       
-                          cout << "el1 = " << tri << endl;
-                          cout << "el2 = " << tri2 << endl;
-                          cout << "layer1 = " <<  (*this)[tri[0]].GetLayer() << endl;
-                          cout << "layer2 = " <<  (*this)[tri2[0]].GetLayer() << endl;
+                          if (printwarnings)
+                            {
+                              cout << "el1 = " << tri << endl;
+                              cout << "el2 = " << tri2 << endl;
+                              cout << "layer1 = " <<  (*this)[tri[0]].GetLayer() << endl;
+                              cout << "layer2 = " <<  (*this)[tri2[0]].GetLayer() << endl;
+                            }
                         }
                       
                       for (int k = 0; k < 3; k++)

@@ -673,7 +673,9 @@ namespace netgen
          catch (const Exception & e) {
            if(debugparam.write_mesh_on_error)
              md[i].mesh->Save("meshing_error_domain_"+ToString(md[i].domain)+".vol.gz");
-           cerr << "Meshing of domain " << i+1 << " failed with error: " << e.what() << endl;
+           // The caller is told by MESHING3_GIVEUP; said here as a warning.
+           if (printwarnings)
+             cerr << "Meshing of domain " << i+1 << " failed with error: " << e.what() << endl;
            throw e;
          }
        }, md.Size());

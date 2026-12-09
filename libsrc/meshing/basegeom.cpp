@@ -1220,8 +1220,8 @@ namespace netgen
 
     if(n_failed_faces) 
     {
-        cout << "WARNING! NOT ALL FACES HAVE BEEN MESHED" << endl;
-        cout << "SURFACE MESHING ERROR OCCURRED IN " << n_failed_faces << " FACES:" << endl;
+        PrintWarning ("NOT ALL FACES HAVE BEEN MESHED: SURFACE MESHING ERROR OCCURRED IN ",
+                      n_failed_faces, " FACES");
         return;
     }
 
