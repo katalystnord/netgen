@@ -514,6 +514,24 @@ GenerateMesh (Mesh & mesh, const MeshingParameters & mp)
                       found = 0;
                   }
             }
+          // A new point no nearer to a point of the front than 0.3 of the
+          // size wanted here. As the quality class rises, the rules take
+          // new points ever nearer to the front; in a shell around a core
+          // of cubes (GridForge, 2026-12-09) the rules for class 6 set
+          // down a row of points 0.09 apart, where the size was 1.96,
+          // and the volume optimisation could not undo the slivers they
+          // made: 74 faces over 70 degrees from square, worst 82.5. With
+          // this bound none, and on plain parts the same mesh or a
+          // better one. Where no rule passes it, the recovery takes over.
+          if (found)
+            {
+              auto fresh = locpoints.Range().Modify(oldnp,0);
+              for (auto i : fresh)
+                for (auto k : locpoints.Range())
+                  if (!fresh.Contains(k) &&
+                      Dist (locpoints[i], locpoints[k]) < 0.3 * hshould)
+                    found = 0;
+            }
 
 
           if (found)
