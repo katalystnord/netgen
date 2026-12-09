@@ -4010,7 +4010,9 @@ namespace netgen
 
   double Mesh :: MaxHDomain (int dom) const
   {
-    if (dom >= 0 && dom < maxhdomain.Size())
+    // Domains count from 1: the last (a part's only solid) was left out,
+    // and its size ignored, and domain 0 read before the array.
+    if (dom >= 1 && dom <= maxhdomain.Size())
       return maxhdomain[dom-1];
     else
       return 1e10;

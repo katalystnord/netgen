@@ -49,6 +49,8 @@ namespace netgen
 
           ret[0].mesh.reset(&mesh); // careful, this unique_ptr must not delete &mesh! (it will be released in MergeMeshes after meshing)
           ret[0].mp = mp;
+          // The domain's own size, as each domain gets it below.
+          ret[0].mp.maxh = min2 (mp.maxh, mesh.MaxHDomain(ret[0].domain));
           return ret;
       }
       ret.SetSize(num_domains);
