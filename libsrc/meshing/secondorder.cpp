@@ -526,6 +526,7 @@ namespace netgen
       return true;
     };
 
+    Array<ElementIndex> alone;  // not to be mended on their own
     for (ElementIndex ei : folded)
       {
         pending.Clear (ei);
@@ -555,7 +556,7 @@ namespace netgen
           {
             // Nothing else to move, and straight inside did not do it.
             for (int k = 0; k < inside.Size(); k++) mesh[inside[k]] = insideWas[k];
-            r.left++;
+            alone.Append (ei);
             continue;
           }
         if (!bad (ei) && sound (ei, inside))
@@ -588,8 +589,62 @@ namespace netgen
           {
             for (int k = 0; k < inside.Size(); k++) mesh[inside[k]] = insideWas[k];
             for (int k = 0; k < surface.Size(); k++) mesh[surface[k]] = surfaceWas[k];
-            r.left++;
+            alone.Append (ei);
           }
+      }
+
+    // Those that could not be mended on their own: all their middle nodes
+    // put straight, and so on out to each element that folds, until none
+    // does. With every side straight an element is sound if its corners are.
+    for (ElementIndex ei : alone)
+      {
+        if (!bad (ei)) { r.mended++; continue; }  // by another's turn
+        Array<ElementIndex> todo;
+        Array<PointIndex> moved;
+        Array<Point<3>> was;
+        TBitArray<ElementIndex> seen(mesh.GetNE());
+        seen.Clear();
+        todo.Append (ei);
+        seen.SetBit (ei);
+        bool sound = true;
+        for (size_t at = 0; at < todo.Size() && sound; at++)
+          {
+            PointIndex el[10];
+            for (int i = 0; i < 10; i++) el[i] = mesh[todo[at]][i];
+            const size_t from = moved.Size();
+            for (int k = 0; k < 6; k++)
+              {
+                const Point<3> straight = Center (mesh[el[tet10Edges[k][0]]], mesh[el[tet10Edges[k][1]]]);
+                if (Dist (mesh[el[4+k]], straight) == 0) continue;
+                moved.Append (el[4+k]);
+                was.Append (mesh[el[4+k]]);
+                mesh[el[4+k]] = straight;
+              }
+            sound = !bad (todo[at]);
+            for (size_t k = from; k < moved.Size() && sound; k++)
+              for (ElementIndex other : elementsOf[moved[k]])
+                if (!seen.Test (other) && !pending.Test (other) && bad (other))
+                  {
+                    todo.Append (other);
+                    seen.SetBit (other);
+                  }
+          }
+        if (!sound)
+          {
+            for (size_t k = moved.Size(); k-- > 0; ) mesh[moved[k]] = was[k];
+            r.left++;
+            continue;
+          }
+        r.mended++;
+        r.together++;
+        for (size_t k = 0; k < moved.Size(); k++)
+          if (onSurface.Test (moved[k]))
+            {
+              r.drawnIn++;
+              r.maxOffset = max2 (r.maxOffset, Dist (was[k], mesh[moved[k]]));
+            }
+          else
+            r.straightenedInside++;
       }
     return r;
   }

@@ -47,6 +47,7 @@ struct SecondOrderRepair
 {
   int folded = 0;              ///< TET10s folded by their middle nodes
   int mended = 0;              ///< of them, sound after the repair
+  int together = 0;            ///< of the mended, only with elements around them
   int straightenedInside = 0;  ///< middle nodes inside the domain put straight
   int drawnIn = 0;             ///< middle nodes on the surface drawn towards straight
   double maxOffset = 0;        ///< the farthest a drawn-in node moved from the geometry
@@ -74,6 +75,8 @@ public:
   /// geometry nothing); if it is still folded, its middle nodes on the
   /// surface are drawn towards straight, 3/4, 1/2, 1/4 or all of their
   /// bow, the least that leaves it and every element sharing them sound.
+  /// Where nothing does, it is put straight altogether, and so is each
+  /// element that this folds, on outwards. (2026-12-24)
   /// Folded: the Jacobian, with the corners' orientation, not positive at
   /// a corner, a middle node or the centre. (GridForge, 2026-12-09)
   static SecondOrderRepair RepairSecondOrder (Mesh & mesh);
